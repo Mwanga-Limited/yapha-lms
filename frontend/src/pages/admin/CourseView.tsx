@@ -7,7 +7,7 @@ import { Alert, Button, ErrorState, Field, Loading, ReasonModal, StatusBadge, Ta
 import { CourseActions, type CourseDetails, type CourseGet } from '../teacher/CourseEditor';
 import { AdminNav } from './Dashboard';
 import { UnlockDelayField, describeUnlock } from '../../components/UnlockSetting';
-import { formatMoney, fromMinor, MIN_PRICE, formatMoney, fromMinor, priceInput, priceProblem } from '../../money';
+import { MIN_PRICE, formatMoney, fromMinor, priceInput, priceProblem } from '../../money';
 import type { CourseMeta } from '../../api';
 
 /** The Admin sets what learners pay (empty = free), before or after publishing. Learners who already have access keep it. */
