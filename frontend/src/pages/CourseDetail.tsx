@@ -4,7 +4,7 @@ import { api, type CourseMeta, type LessonPayload, type OutlineSection } from '.
 import { useAuth } from '../auth';
 import { LessonView } from '../components/LessonView';
 import { describeDelay } from '../components/UnlockSetting';
-import { formatMoney, priceLabel } from '../money';
+import { priceLabel } from '../money';
 import { forgetReferral, rememberedReferral } from '../referral';
 import { Alert, Button, ErrorState, Loading, Modal, StatusBadge, levelLabel, plural, useAction, useDocumentTitle, useLoad } from '../ui';
 
