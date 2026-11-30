@@ -250,6 +250,13 @@ Build the `Dockerfile`, copy `deploy/.env.production.example` to `deploy/.env.pr
 - **Who sets the delay:** the teacher, on **Lessons & quizzes › Unlocking**; it takes effect when an Admin approves the course or revision. An Admin can also set it directly on **Admin › All courses › course › Unlocking**; that applies straight away and is audited (`course.unlock_set`).
 - **Enforced by the server:** a locked lesson or quiz can't be opened, watched, completed or attempted (423 `SECTION_LOCKED` / `COURSE_LOCKED`). The player shows a lock and why: “Complete “Basics” first” or the date and time the course opens. Progress learners already had is kept.
 
+## Editing a published course
+
+- **The course's teacher or an Admin** can edit a published course: its details (title, summary, description, outline, category, level, language, thumbnail), lessons, quizzes and completion rule. Admins open it from **Admin › All courses › course › Edit course**.
+- **Edits go live only after an Admin approves them.** They are saved on a revision (started automatically on the first change); learners keep seeing the live course meanwhile. Submit the revision from the **Review** tab; the reviewing Admin sees the changed details next to the live ones. A rejected revision can be fixed and resubmitted; **Discard revision** throws the changes away.
+- **Every edit is audited:** `course.edit` (details, with old and new values), `course.content_saved` (lessons and quizzes), then `course.submit` and `course.approve` / `course.reject`.
+- The price is separate: only an Admin sets it, and it changes straight away. The web address never changes after publishing.
+
 ## Course web addresses
 
 Courses have a readable address made from the title, e.g. `/yapha/courses/bookkeeping-for-small-businesses` and `/yapha/learn/bookkeeping-for-small-businesses`, instead of an ID. If two courses have the same title, the second gets `-2`. The address follows the title until the course is first published; after that it never changes, so shared links keep working. Old links with the course ID still work and move to the readable address.
