@@ -52,6 +52,9 @@ function UnlockEditor({ g, reload }: { g: CourseGet; reload: () => Promise<void>
         <div><Button type="submit" busy={busy} disabled={afterHours === current}>Save unlocking</Button></div>
       </form>
     </section>
+  );
+}
+
 const DETAIL_LABELS: [keyof CourseDetails, string][] = [
   ['title', 'Title'], ['summary', 'Summary'], ['category', 'Category'], ['level', 'Level'], ['language', 'Language'],
   ['outline', 'Outline'], ['description', 'Description'], ['thumbnailFileId', 'Thumbnail'],
