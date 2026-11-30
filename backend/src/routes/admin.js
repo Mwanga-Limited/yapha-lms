@@ -105,7 +105,7 @@ export const adminRoutes = actionEndpoint({
 
   approveCourse: {
     auth: ADMIN,
-    // price: what learners pay (every course is paid). Defaults to the current price, else the teacher's suggestion.
+    // price: what learners pay (0 = free). Defaults: a revision keeps the current price; a new course takes the teacher's suggestion.
     schema: z.object({ versionId: id, note: str(2000).default(''), price: priceSchema.optional() }),
     run: async (ctx) => tx(async (db) => {
       const { rows: [v] } = await db.query(`SELECT * FROM course_versions WHERE id = $1 FOR UPDATE`, [ctx.data.versionId]);
@@ -117,8 +117,7 @@ export const adminRoutes = actionEndpoint({
       await db.query(`UPDATE course_versions SET status = 'approved', reviewed_at = now(), reviewed_by = $2, updated_at = now() WHERE id = $1`, [v.id, ctx.user.id]);
       // A revision replaces the live version; the course keeps its published/unpublished state.
       const newStatus = isRevision ? c.status : 'approved';
-      const price = ctx.data.price !== undefined ? toMinor(ctx.data.price) : (c.price_minor > 0 ? c.price_minor : c.suggested_price_minor);
-      if (!(price > 0)) fail(400, 'Set a price for this course: every course is paid', { code: 'PRICE_REQUIRED' });
+      const price = ctx.data.price !== undefined ? toMinor(ctx.data.price) : (isRevision ? c.price_minor : c.suggested_price_minor);
       await db.query(`UPDATE courses SET live_version_id = $2, draft_version_id = NULL, status = $3, price_minor = $4, updated_at = now() WHERE id = $1`, [c.id, v.id, newStatus, price]);
       // A revision that changes the course's details (title, summary…): they go live now, with the new content.
       const details = isRevision && v.meta ? detailChanges(detailsOf(c), pendingDetails(c, v)) : null;

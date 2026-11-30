@@ -12,6 +12,12 @@ All notable changes to Yapha LMS. Format based on [Keep a Changelog](https://kee
 - Editing a published course: changes to its details (title, summary, description, outline, category, level, language, thumbnail) now wait on the course's revision with any lesson changes, and reach learners only when an Admin approves them. Before, they went live straight away.
 - Admins can edit any course (details, lessons, quizzes and the completion rule) and submit it for review, like its teacher.
 
+## [Unreleased]
+### Fixed
+- Embedded YouTube videos no longer fail with Error 153: the referrer policy is now `strict-origin-when-cross-origin` (other sites receive the site's origin only), instead of `no-referrer`.
+
+### Changed
+- Course pricing is optional. A course without a price is free and learners enrol straight away ("Enrol for free"), with or without a referral code. A price, when set, must be at least ₦1,000 (Admin price, approval price and the teacher's suggestion). Approving changes to a free course keeps it free.
 
 ## [0.9.1] - 2026-11-10
 ### Changed
