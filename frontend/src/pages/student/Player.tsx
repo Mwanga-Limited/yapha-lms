@@ -5,6 +5,7 @@ import { LessonView } from '../../components/LessonView';
 import { Alert, Button, Empty, Loading, ProgressBar, useAction, useDocumentTitle, useLoad, useToast } from '../../ui';
 import { watchLabel, type WatchState } from '../../watch';
 import { QuizView, type QuizSubmitted } from './QuizView';
+import { formatOpensAt } from '../../components/UnlockSetting';
 
 interface PlayerData {
   course: { id: string; slug: string; title: string; teacherName: string; status: string };
@@ -24,11 +25,16 @@ function lockText(lock: SectionLock): string {
     : `Complete “${lock.after ?? 'the previous section'}” first`;
 }
 
-function LockedPanel({ lock }: { lock: SectionLock | null }) {
+function LockedPanel({ lock, itemOpensAt, kind }: { lock: SectionLock | null; itemOpensAt: string | null; kind: 'lesson' | 'quiz' }) {
   return (
     <div className="panel locked-panel" data-testid="locked-panel">
       <span className="lock-icon" aria-hidden>🔒</span>
-      {lock?.reason === 'time' && lock.opensAt ? (
+      {!lock && itemOpensAt ? (
+        <>
+          <h2>This {kind} opens soon</h2>
+          <p>It opens on <strong>{new Date(itemOpensAt).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}</strong>. You can carry on with the rest of the section until then.</p>
+        </>
+      ) : lock?.reason === 'time' && lock.opensAt ? (
         <>
           <h2>This course opens soon</h2>
           <p>It opens on <strong>{new Date(lock.opensAt).toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'short' })}</strong>. Come back then to start learning.</p>
@@ -146,7 +152,7 @@ export function Player() {
                       <span className="side-check" aria-hidden>{it.done ? '✓' : it.locked ? '🔒' : it.kind === 'quiz' && it.state?.lockedUntil ? '⏳' : ''}</span>
                       <span className="side-text">
                         <span>{it.title}</span>
-                        <small>{it.kind === 'quiz' ? 'Quiz' : it.type === 'video' ? 'Video' : it.type === 'file' ? 'File' : 'Reading'}{it.required ? ' · required' : ''}</small>
+                        <small>{it.kind === 'quiz' ? 'Quiz' : it.type === 'video' ? 'Video' : it.type === 'file' ? 'File' : 'Reading'}{it.required ? ' · required' : ''}{it.opensAt ? ` · opens ${formatOpensAt(it.opensAt)}` : ''}</small>
                       </span>
                     </button>
                   </li>
@@ -189,7 +195,7 @@ export function Player() {
                 <span className="muted small">{idx + 1} of {items.length}{current.required ? ' · required to complete' : ''}</span>
                 <h1>{current.title}</h1>
               </div>
-              {current.locked && <LockedPanel lock={data.outline.find((s) => s.items.some((i) => i.id === current.id))?.locked ?? null} />}
+              {current.locked && <LockedPanel lock={data.outline.find((s) => s.items.some((i) => i.id === current.id))?.locked ?? null} itemOpensAt={current.opensAt ?? null} kind={current.kind} />}
               {!current.locked && current.kind === 'lesson' && (lesson && lesson.lesson.id === current.id ? (
                 <>
                   <LessonView lesson={lesson.lesson} startAt={lesson.positionSec} onPosition={(sec, d, leaving) => savePosition(lesson.lesson.id, sec, d, leaving)} />

@@ -1,6 +1,6 @@
 import { currentTenant, settingsOf } from './tenant.js';
 import { z } from 'zod';
-import { unlockSchema } from './unlock.js';
+import { itemUnlockSchema, unlockSchema } from './unlock.js';
 
 /*
  * Course content stored per version (JSONB):
@@ -37,10 +37,12 @@ const lesson = z.object({
   fileName: text(255),
   preview: z.boolean().default(false),
   durationMin: z.number().min(0).max(10_000).nullable().default(null),
+  unlock: itemUnlockSchema,   // optional: opens this long after enrolment, or at a fixed date and time (lib/unlock.js)
 });
 const quiz = z.object({
   id: itemId, kind: z.literal('quiz'), title: text(200), description: text(2000),
   questions: z.array(question).max(100).default([]),
+  unlock: itemUnlockSchema,
 });
 const section = z.object({ id: itemId, title: text(200), items: z.array(z.discriminatedUnion('kind', [lesson, quiz])).max(200).default([]) });
 

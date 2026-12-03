@@ -805,3 +805,6 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .detail-changes td { white-space: pre-line; overflow-wrap: anywhere; }
 .detail-changes td:first-child { white-space: nowrap; font-weight: 600; }
 .thumb-sm { width: 96px; height: auto; border-radius: 6px; display: block; }
+.item-unlock { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.item-unlock-badge { margin-left: 8px; white-space: nowrap; }
+.unlock-delay input[type="datetime-local"] { width: auto; min-width: 230px; }
