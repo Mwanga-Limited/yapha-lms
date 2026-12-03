@@ -68,8 +68,10 @@ export interface OutlineItem {
   id: string; kind: 'lesson' | 'quiz'; title: string; required: boolean;
   type?: LessonType; preview?: boolean; durationMin?: number | null; questionCount?: number;
   done?: boolean; state?: QuizState;
-  /** Player only: the learner can't open this item yet (its section is locked). */
+  /** Player only: the learner can't open this item yet (its section is locked, or its own time hasn't come). */
   locked?: boolean;
+  /** Player only: when the item opens by its own unlock time (null = it isn't waiting for one). */
+  opensAt?: string | null;
 }
 /** Player only: why a section is locked for this learner (null = open). */
 export interface SectionLock { reason: 'time' | 'completion'; opensAt: string | null; after: string | null }
@@ -84,11 +86,13 @@ export interface LessonPayload {
 // ---- authoring content (stored per course version)
 export interface Option { id: string; text: string }
 export interface Question { id: string; type: 'single' | 'multi' | 'truefalse'; prompt: string; options: Option[]; correct: string[] }
+/** An item's own unlock time (optional): so many hours after the learner enrolled, or a fixed date and time (UTC ISO). */
+export type ItemUnlock = { afterHours: number } | { at: string };
 export interface LessonItem {
   id: string; kind: 'lesson'; title: string; type: LessonType; body: string; videoUrl: string;
-  fileId: string | null; fileName: string; preview: boolean; durationMin: number | null;
+  fileId: string | null; fileName: string; preview: boolean; durationMin: number | null; unlock?: ItemUnlock | null;
 }
-export interface QuizItem { id: string; kind: 'quiz'; title: string; description: string; questions: Question[] }
+export interface QuizItem { id: string; kind: 'quiz'; title: string; description: string; questions: Question[]; unlock?: ItemUnlock | null }
 export type Item = LessonItem | QuizItem;
 export interface Section { id: string; title: string; items: Item[] }
 /** unlock.afterHours: optional time-based unlocking (the course opens this long after enrolling; null = at once). Sections always open in order. */

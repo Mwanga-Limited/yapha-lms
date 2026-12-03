@@ -1,3 +1,4 @@
+import { describeItemUnlock } from './UnlockSetting';
 import { safeHttpUrl, type Content, type Item } from '../api';
 import { plural } from '../ui';
 
@@ -34,6 +35,7 @@ export function ContentPreview({ content, compareTo, fileUrls = {} }: { content:
                   <span className="outline-title">{it.title || <em>Untitled</em>}</span>
                   {required(it) && <span className="badge badge-approved">Required</span>}
                   {it.kind === 'lesson' && it.preview && <span className="badge badge-draft">Free preview</span>}
+                  {describeItemUnlock(it.unlock) && <span className="badge badge-draft">{describeItemUnlock(it.unlock)}</span>}
                   {ch && <span className="badge badge-in_review">{ch}</span>}
                 </summary>
                 {it.kind === 'lesson' ? (

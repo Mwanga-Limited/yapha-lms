@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { newId, upload, type Content, type Item, type LessonItem, type LessonType, type Question, type QuizItem } from '../../api';
 import { useTenant } from '../../auth';
 import { Button, Field, Select, TextArea, useAction } from '../../ui';
-import { UnlockDelayField } from '../../components/UnlockSetting';
+import { ItemUnlockField, UnlockDelayField, describeItemUnlock } from '../../components/UnlockSetting';
 
 type Mutate = (fn: (c: Content) => void) => void;
 
@@ -126,6 +126,7 @@ function ItemEditor({ it, si, ii, count, mutate, open, toggle, required }: {
         <button type="button" className="item-toggle" onClick={toggle} aria-expanded={open}>
           <span className={`kind kind-${it.kind === 'quiz' ? 'quiz' : it.type}`}>{it.kind === 'quiz' ? 'Quiz' : it.type === 'video' ? 'Video' : it.type === 'file' ? 'File' : 'Reading'}</span>
           <span className="outline-title">{it.title || <em className="muted">Untitled {it.kind}</em>}</span>
+          {describeItemUnlock(it.unlock) && <span className="badge badge-draft item-unlock-badge">{describeItemUnlock(it.unlock)}</span>}
         </button>
         <label className="check small"><input type="checkbox" checked={required} onChange={(e) => setRequired(e.target.checked)} /> Required</label>
         <div className="item-tools">
@@ -151,6 +152,7 @@ function ItemEditor({ it, si, ii, count, mutate, open, toggle, required }: {
                 <Button type="button" variant="secondary" small onClick={() => setItem((x) => { (x as QuizItem).questions.push(blankQuestion()); })}>Add question</Button>
               </>
             )}
+          <ItemUnlockField name={`unlock-${it.id}`} value={it.unlock} onChange={(u) => setItem((x) => { x.unlock = u; })} />
         </div>
       )}
     </div>

@@ -69,3 +69,76 @@ export function UnlockDelayField({ value, onChange, disabled }: { value: number 
     </fieldset>
   );
 }
+
+// ------------------------------------------------------------- one lesson's or quiz's own unlock time
+
+/** "15 Dec 2026, 09:00" in the viewer's time zone. */
+export const formatOpensAt = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** "Opens 3 days after enrolling" / "Opens 15 Dec 2026, 09:00" / null (opens with its section). */
+export function describeItemUnlock(u: { afterHours?: number; at?: string } | null | undefined): string | null {
+  if (u?.at) return `Opens ${formatOpensAt(u.at)}`;
+  if (u?.afterHours) return `Opens ${describeDelay(u.afterHours)} after enrolling`;
+  return null;
+}
+
+/** A date for <input type="datetime-local">: "2026-12-15T09:00" in the viewer's time zone. */
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+type ItemMode = 'none' | 'after' | 'at';
+const modeOf = (u: { afterHours?: number; at?: string } | null | undefined): ItemMode => (u?.at ? 'at' : u?.afterHours ? 'after' : 'none');
+
+/**
+ * Optional unlock time for one lesson or quiz: none (opens with its section), so many hours or days after enrolling, or a fixed
+ * date and time (typed in the viewer's time zone, sent as UTC). Calls onChange only with valid values; problems are shown.
+ */
+export function ItemUnlockField({ value, onChange, name }: {
+  value: { afterHours?: number; at?: string } | null | undefined; onChange: (u: { afterHours: number } | { at: string } | null) => void; name: string;
+}) {
+  const [mode, setMode] = useState<ItemMode>(modeOf(value));
+  const [{ amount, unit }, setParts] = useState(() => split(value?.afterHours ?? null));
+  const [when, setWhen] = useState(value?.at ? toLocalInput(value.at) : '');
+  const delayError = mode === 'after' ? delayProblem(amount, unit) : null;
+  const dateError = mode === 'at' && (when === '' || Number.isNaN(new Date(when).getTime())) ? 'Choose a date and time.' : null;
+  const emit = (m: ItemMode, a: string, u: Unit, w: string) => {
+    if (m === 'none') return onChange(null);
+    if (m === 'after' && !delayProblem(a, u)) return onChange({ afterHours: u === 'days' ? Number(a) * 24 : Number(a) });
+    if (m === 'at' && w && !Number.isNaN(new Date(w).getTime())) return onChange({ at: new Date(w).toISOString() });
+  };
+  const pick = (m: ItemMode) => {
+    const a = m === 'after' && !amount ? '1' : amount;
+    setMode(m); setParts({ amount: a, unit }); emit(m, a, unit, when);
+  };
+  return (
+    <fieldset className="unlock-field plain item-unlock">
+      <legend>When this opens</legend>
+      <label className="radio-row"><input type="radio" name={name} checked={mode === 'none'} onChange={() => pick('none')} /> With its section</label>
+      <label className="radio-row"><input type="radio" name={name} checked={mode === 'after'} onChange={() => pick('after')} /> A set time after enrolling</label>
+      {mode === 'after' && (
+        <div className="unlock-delay">
+          <input type="number" aria-label="Opens after" min={1} step={1} inputMode="numeric" value={amount} aria-invalid={!!delayError || undefined}
+            onChange={(e) => { setParts({ amount: e.target.value, unit }); emit('after', e.target.value, unit, when); }} />
+          <select aria-label="Opens after unit" value={unit} onChange={(e) => { const u = e.target.value as Unit; setParts({ amount, unit: u }); emit('after', amount, u, when); }}>
+            <option value="hours">hours</option>
+            <option value="days">days</option>
+          </select>
+          <span className="muted small">after enrolling</span>
+        </div>
+      )}
+      <label className="radio-row"><input type="radio" name={name} checked={mode === 'at'} onChange={() => pick('at')} /> On a date and time</label>
+      {mode === 'at' && (
+        <div className="unlock-delay">
+          <input type="datetime-local" aria-label="Opens on" value={when} aria-invalid={!!dateError || undefined}
+            onChange={(e) => { setWhen(e.target.value); emit('at', amount, unit, e.target.value); }} />
+          <span className="muted small">your local time</span>
+        </div>
+      )}
+      {(delayError || dateError) && <small className="field-error">{delayError || dateError}</small>}
+    </fieldset>
+  );
+}

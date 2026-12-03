@@ -9,7 +9,7 @@ import { fail, notFound } from '../lib/errors.js';
 import { activeEnrollment, checkCompletion, learnerState, loadCourseWithLive } from '../lib/learning.js';
 import { emails } from '../lib/mailer.js';
 import { notify } from '../lib/notify.js';
-import { requireUnlocked, sectionAccess, unlockOf } from '../lib/unlock.js';
+import { itemAccess, requireUnlocked, sectionAccess, unlockOf } from '../lib/unlock.js';
 import { findReferrer } from '../lib/referrals.js';
 import { courseMeta, courseRef, lessonPayload } from './courses.js';
 
@@ -114,12 +114,17 @@ export const learnRoutes = actionEndpoint({
         ...s,
         // locked: why the learner can't open this section yet ({ reason: 'time', opensAt } or { reason: 'completion', after })
         locked: access[i].open ? null : { reason: access[i].reason, opensAt: access[i].opensAt ?? null, after: access[i].after ?? null },
-        items: s.items.map((it) => ({
-          ...it,
-          done: it.kind === 'lesson' ? st.completed.has(it.id) : st.passed.has(it.id),
-          locked: !access[i].open && !(it.kind === 'lesson' && it.preview),
-          ...(it.kind === 'quiz' ? { state: quizStateView(st.quizStates[it.id]) } : {}),
-        })),
+        items: s.items.map((it) => {
+          const a = itemAccess(findItem(course.live_content, it.id), access[i], enrollment);
+          return {
+            ...it,
+            done: it.kind === 'lesson' ? st.completed.has(it.id) : st.passed.has(it.id),
+            locked: !a.open,
+            // opensAt: set when the item waits for its own unlock time (its section may already be open)
+            opensAt: a.reason === 'item_time' ? a.opensAt : null,
+            ...(it.kind === 'quiz' ? { state: quizStateView(st.quizStates[it.id]) } : {}),
+          };
+        }),
       }));
       const openIds = new Set(outline.flatMap((s) => s.items).filter((it) => !it.locked).map((it) => it.id));
       const { rows: [cert] } = await query(`SELECT code, issued_at, revoked_at, revoke_reason FROM certificates WHERE enrollment_id = $1`, [enrollment.id]);

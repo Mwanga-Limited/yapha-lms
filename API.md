@@ -134,7 +134,7 @@ The token for `verifyEmail` / `resetPassword` is the part after `token=` in the 
 | `learners` | `{ "id": "<courseId>" }` | 200, each learner's progress and quiz attempts | |
 | `resetAttempts` | `{ "enrollmentId": "<from learners>", "quizId": "q1" }` | 200; learner gets 3 new attempts (QZ-02) | Student → 403 |
 
-**Unlocking.** Course content has `unlock: { "afterHours": null }` (a delay in hours, or `null`). `learn` `player` marks each section `locked` (`{ reason: "completion", after }` or `{ reason: "time", opensAt }`) and each item `locked`; `lesson`, `savePosition`, `completeLesson`, `quiz` and `submitQuiz` answer 423 (`SECTION_LOCKED` / `COURSE_LOCKED`) for a locked item. `courses` `detail` returns `unlock`.
+**Unlocking.** Course content has `unlock: { "afterHours": null }` (a delay in hours, or `null`). Each lesson or quiz may also have `unlock`: `null`, `{ "afterHours": 72 }` or `{ "at": "2026-12-15T09:00:00+01:00" }` (stored as UTC). The player gives each item `locked` and, for an item waiting for its own time, `opensAt`; opening it early → 423 `ITEM_LOCKED`. `learn` `player` marks each section `locked` (`{ reason: "completion", after }` or `{ reason: "time", opensAt }`) and each item `locked`; `lesson`, `savePosition`, `completeLesson`, `quiz` and `submitQuiz` answer 423 (`SECTION_LOCKED` / `COURSE_LOCKED`) for a locked item. `courses` `detail` returns `unlock`.
 
 **Body A: `updateMeta`**
 
