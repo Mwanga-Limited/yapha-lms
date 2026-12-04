@@ -13,6 +13,7 @@ import { certificateHandler } from './certificates.js';
 import { courseRoutes } from './courses.js';
 import { fileHandler, uploadCompleteHandler, uploadHandler, uploadInitHandler, uploadInitMiddleware, uploadMiddleware } from './files.js';
 import { learnRoutes } from './learn.js';
+import { markingRoutes } from './marking.js';
 import { organisationRoutes } from './organisations.js';
 import { paymentRoutes, paystackWebhook } from './payments.js';
 import { platformRoutes } from './platform.js';
@@ -74,6 +75,7 @@ export function tenantApi() {
   r.post('/account', scoped(accountRoutes));
   r.post('/courses', scoped(courseRoutes));
   r.post('/learn', scoped(learnRoutes));
+  r.post('/marking', scoped(markingRoutes));
   r.post('/admin', scoped(adminRoutes));
   r.post('/payments', scoped(paymentRoutes));
   r.post('/payments/webhook', scoped(paystackWebhook));   // from Paystack, signed with the organisation's secret key

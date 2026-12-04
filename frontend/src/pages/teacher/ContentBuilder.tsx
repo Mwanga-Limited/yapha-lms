@@ -28,6 +28,8 @@ function QuestionEditor({ q, n, update, remove }: { q: Question; n: number; upda
         <strong>Question {n}</strong>
         <select aria-label="Question type" value={q.type} onChange={(e) => update((x) => {
           x.type = e.target.value as Question['type'];
+          if (x.type === 'theory') { x.options = []; x.correct = []; x.marks = x.marks ?? 5; x.guide = x.guide ?? ''; x.wordLimit = x.wordLimit ?? null; return; }
+          if (x.options.length < 2 && x.type !== 'truefalse') { x.options = [{ id: newId(), text: '' }, { id: newId(), text: '' }]; x.correct = []; }
           if (x.type === 'truefalse') { x.options = TF.map((o) => ({ ...o })); x.correct = []; }
           else if (x.options[0]?.id === 'true') { x.options = [{ id: newId(), text: '' }, { id: newId(), text: '' }]; x.correct = []; }
           if (x.type !== 'multi') x.correct = x.correct.slice(0, 1);
@@ -35,10 +37,24 @@ function QuestionEditor({ q, n, update, remove }: { q: Question; n: number; upda
           <option value="single">Multiple choice, one answer</option>
           <option value="multi">Multiple choice, several answers</option>
           <option value="truefalse">True or false</option>
+          <option value="theory">Theory (written answer)</option>
         </select>
         {remove && <button type="button" className="link-btn danger-text" onClick={remove}>Remove question</button>}
       </div>
       <TextArea label="Question" rows={2} value={q.prompt} onChange={(e) => update((x) => { x.prompt = e.target.value; })} />
+      {q.type === 'theory' ? (
+        <div className="theory-edit">
+          <p className="muted small">Learners type their answer. You mark it from <strong>Marking</strong>, award a score and can leave a comment.</p>
+          <div className="row-gap">
+            <Field label="Marks" type="number" min={1} max={100} step={1} value={q.marks ?? 5}
+              onChange={(e) => update((x) => { x.marks = Math.max(1, Math.min(100, Math.round(Number(e.target.value) || 1))); })} />
+            <Field label="Word limit (optional)" type="number" min={1} max={5000} step={1} placeholder="No limit" value={q.wordLimit ?? ''}
+              onChange={(e) => update((x) => { x.wordLimit = e.target.value === '' ? null : Math.max(1, Math.round(Number(e.target.value))); })} />
+          </div>
+          <TextArea label="Marking guide (only teachers and Admins see this)" rows={2} value={q.guide ?? ''}
+            placeholder="What a full-marks answer includes" onChange={(e) => update((x) => { x.guide = e.target.value; })} />
+        </div>
+      ) : (
       <fieldset className="opts">
         <legend className="small muted">{multi ? 'Tick every correct answer' : 'Select the correct answer'}</legend>
         {q.options.map((o, oi) => (
@@ -58,6 +74,7 @@ function QuestionEditor({ q, n, update, remove }: { q: Question; n: number; upda
           <button type="button" className="link-btn" onClick={() => update((x) => { x.options.push({ id: newId(), text: '' }); })}>Add option</button>
         )}
       </fieldset>
+      )}
     </div>
   );
 }

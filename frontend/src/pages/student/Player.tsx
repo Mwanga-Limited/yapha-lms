@@ -143,7 +143,7 @@ export function Player() {
                 {s.items.map((it) => (
                   <li key={it.id}>
                     <button className={`side-item ${it.id === current?.id ? 'current' : ''} ${it.done ? 'done' : ''} ${it.locked ? 'locked' : ''}`} onClick={() => go(it)} aria-current={it.id === current?.id || undefined}>
-                      <span className="side-check" aria-hidden>{it.done ? '✓' : it.locked ? '🔒' : it.kind === 'quiz' && it.state?.lockedUntil ? '⏳' : ''}</span>
+                      <span className="side-check" aria-hidden>{it.done ? '✓' : it.locked ? '🔒' : it.kind === 'quiz' && (it.state?.lockedUntil || it.state?.pending) ? '⏳' : ''}</span>
                       <span className="side-text">
                         <span>{it.title}</span>
                         <small>{it.kind === 'quiz' ? 'Quiz' : it.type === 'video' ? 'Video' : it.type === 'file' ? 'File' : 'Reading'}{it.required ? ' · required' : ''}</small>

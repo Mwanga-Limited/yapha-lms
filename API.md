@@ -134,6 +134,8 @@ The token for `verifyEmail` / `resetPassword` is the part after `token=` in the 
 | `learners` | `{ "id": "<courseId>" }` | 200, each learner's progress and quiz attempts | |
 | `resetAttempts` | `{ "enrollmentId": "<from learners>", "quizId": "q1" }` | 200; learner gets 3 new attempts (QZ-02) | Student → 403 |
 
+**Theory questions.** A quiz question may have `type: "theory"` with `marks` (1–100), `guide` (private) and `wordLimit`; it has no options. `learn` `submitQuiz` takes the written answer as a string for it; the attempt is then pending (`result.pending: true`, `state.pending: true`) and another submission → 409 `QUIZ_PENDING`. `learn` `quiz` lists attempts with `pending` and, once marked, `marks: { questionId: { score, max, comment } }`. The `marking` endpoint (`/api/<org>/marking`): `queue` `{ status?: "pending" | "graded", courseId? }` (teacher: own courses; Admin: all), `get` `{ attemptId }` (answers + guide), `mark` `{ attemptId, marks: { questionId: { score, comment? } } }` (the course's teacher only; audited as `quiz.mark`).
+
 **Unlocking.** Course content has `unlock: { "afterHours": null }` (a delay in hours, or `null`). `learn` `player` marks each section `locked` (`{ reason: "completion", after }` or `{ reason: "time", opensAt }`) and each item `locked`; `lesson`, `savePosition`, `completeLesson`, `quiz` and `submitQuiz` answer 423 (`SECTION_LOCKED` / `COURSE_LOCKED`) for a locked item. `courses` `detail` returns `unlock`.
 
 **Body A: `updateMeta`**

@@ -17,7 +17,7 @@ export const getTenantSlug = () => tenantSlug;
 export const apiUrl = (path: string) => `/api/${tenantSlug}${path}`;
 
 export type Role = 'student' | 'teacher' | 'admin' | 'superadmin';
-export type Endpoint = 'auth' | 'account' | 'courses' | 'learn' | 'admin' | 'payments';
+export type Endpoint = 'auth' | 'account' | 'courses' | 'learn' | 'admin' | 'payments' | 'marking';
 
 export interface User {
   id: string; email: string; name: string; phone: string | null; bio: string | null; expertise: string | null;
@@ -62,6 +62,8 @@ export interface CourseMeta {
 export interface QuizState {
   attemptsUsed: number; attemptsLeft: number; maxAttempts: number; passMark: number;
   lockedUntil: string | null; passed: boolean; score: number | null;
+  /** The last attempt has a written (theory) answer waiting for the teacher to mark it. */
+  pending?: boolean;
 }
 
 export interface OutlineItem {
@@ -83,7 +85,11 @@ export interface LessonPayload {
 
 // ---- authoring content (stored per course version)
 export interface Option { id: string; text: string }
-export interface Question { id: string; type: 'single' | 'multi' | 'truefalse'; prompt: string; options: Option[]; correct: string[] }
+/** theory: a written answer the teacher marks by hand, out of `marks`, using the private `guide`; `wordLimit` caps its length. */
+export interface Question {
+  id: string; type: 'single' | 'multi' | 'truefalse' | 'theory'; prompt: string; options: Option[]; correct: string[];
+  marks?: number; guide?: string; wordLimit?: number | null;
+}
 export interface LessonItem {
   id: string; kind: 'lesson'; title: string; type: LessonType; body: string; videoUrl: string;
   fileId: string | null; fileName: string; preview: boolean; durationMin: number | null;

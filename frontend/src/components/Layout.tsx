@@ -88,7 +88,7 @@ export function Layout() {
   const tenant = useTenant();
   const links: { to: string; label: string; end?: boolean }[] = [{ to: '/', label: 'Courses', end: true }];
   if (user?.role === 'student') links.push({ to: '/dashboard', label: 'My learning' });
-  if (user?.role === 'teacher') links.push({ to: '/teach', label: 'My courses' });
+  if (user?.role === 'teacher') links.push({ to: '/teach', label: 'My courses' }, { to: '/marking', label: 'Marking' });
   if (user?.role === 'admin') links.push({ to: '/teach', label: 'My courses' }, { to: '/admin', label: 'Admin' });
   if (user?.role === 'superadmin') links.push({ to: '/admin', label: 'Admin' });
   const isSuper = user?.role === 'superadmin';

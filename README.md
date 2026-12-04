@@ -243,6 +243,13 @@ Build the `Dockerfile`, copy `deploy/.env.production.example` to `deploy/.env.pr
 - **Teachers and students** see their totals (enrolments and courses) and, per course, each learner's name, date and email with most of it hidden (`b***@example.com`).
 - **Admins** see **Admin › Referrals**: every member whose code was used, with the same totals and, per course, each learner's **full** email, name and date.
 
+## Theory questions and marking
+
+- **A quiz can include theory questions** (Question type: **Theory (written answer)**) alongside the other types. The teacher sets how many marks it is worth, an optional word limit, and a marking guide that only teachers and Admins see.
+- **The learner types an answer.** A quiz with a theory question is **waiting for marking** after it is submitted: it counts as an attempt, and the learner can't try again until it is marked. The course's teacher gets a notification.
+- **Marking** (top menu for teachers; **Admin › Marking** for Admins) lists answers **Waiting for marking** and **Marked**. Teachers see their own courses; Admins see every course. **Only the course's teacher marks:** a score for each theory answer (up to its marks, whole or half marks) and an optional comment.
+- **The score:** auto-marked questions are worth 1 mark each, theory questions their own marks; the quiz score is the marks earned out of the total, against the pass mark. Passing can complete the course and issue the certificate; the last failed attempt locks the quiz as usual. The learner sees their score and the teacher's comments on the quiz, and gets a notification and an email. Marking is audited (`quiz.mark`).
+
 ## Course unlocking
 
 - **Sections open in order, in every course.** Section 1 is open when a learner enrols. Each later section opens when every lesson in the section before it is complete (under its own rules: a video must be watched) and every quiz in it is passed. Free preview lessons are always open.

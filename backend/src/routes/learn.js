@@ -3,7 +3,7 @@ import { query, tx } from '../db.js';
 import { actionEndpoint, id } from '../lib/actions.js';
 import { audit } from '../lib/audit.js';
 import {
-  computeProgress, quizRules, findItem, gradeQuiz, learnerQuiz, outlineOf,
+  computeProgress, quizRules, findItem, gradeQuiz, isTheory, learnerQuiz, outlineOf, wordCount,
 } from '../lib/content.js';
 import { fail, notFound } from '../lib/errors.js';
 import { activeEnrollment, checkCompletion, learnerState, loadCourseWithLive } from '../lib/learning.js';
@@ -24,7 +24,31 @@ async function requireEnrollment(db, ctx, courseId, lock = false) {
   return { course, enrollment };
 }
 
-function quizStateView(s) {
+/**
+ * A quiz with a theory question: the attempt waits for the course's teacher to mark it (see routes/marking.js). It counts as an
+ * attempt now; its score, pass or fail (and any lock after the last failed attempt) come when it is marked.
+ */
+async function submitForMarking(db, ctx, { course, enrollment, quiz, used, autoCorrect }) {
+  const { rows: [a] } = await db.query(
+    `INSERT INTO quiz_attempts (enrollment_id, quiz_id, score, passed, answers, status, auto_correct) VALUES ($1,$2,NULL,false,$3,'pending',$4) RETURNING id`,
+    [enrollment.id, quiz.id, ctx.data.answers, autoCorrect]);
+  const { rows: [ns] } = await db.query(
+    `UPDATE quiz_states SET attempts_used = $3, locked_until = NULL, pending_attempt_id = $4, updated_at = now()
+      WHERE enrollment_id = $1 AND quiz_id = $2 RETURNING *`, [enrollment.id, quiz.id, used, a.id]);
+  await audit(db, ctx, { action: 'quiz.attempt', targetType: 'enrollment', targetId: enrollment.id,
+    newValues: { quizId: quiz.id, attempt: used, pending: true, attemptId: a.id } });
+  await notify(db, ctx.user.id, { type: 'quiz', title: `Submitted for marking: ${quiz.title}`,
+    body: 'Your teacher will mark your written answers. You will see your score and their comments here.', link: `/learn/${course.slug}` });
+  await notify(db, course.teacher_id, { type: 'marking', title: `Waiting for marking: ${quiz.title}`,
+    body: `${ctx.user.name} submitted written answers in ${course.title}.`, link: '/marking' });
+  const st = await learnerState(db, enrollment.id);
+  return {
+    result: { pending: true, score: null, passed: false, correct: autoCorrect, total: quiz.questions.filter((q) => !isTheory(q)).length, questions: [] },
+    state: quizStateView(ns), progress: computeProgress(course.live_content, st.completed, st.passed), certificate: null,
+  };
+}
+
+export function quizStateView(s) {
   const now = new Date();
   let used = s?.attempts_used ?? 0;
   let lockedUntil = s?.locked_until ? new Date(s.locked_until) : null;
@@ -33,6 +57,7 @@ function quizStateView(s) {
   return {
     attemptsUsed: used, attemptsLeft: passed ? 0 : Math.max(0, quizRules().maxAttempts - used), maxAttempts: quizRules().maxAttempts, passMark: quizRules().passMark,
     lockedUntil: lockedUntil ? lockedUntil.toISOString() : null, passed, score: s?.last_score ?? null,
+    pending: !!s?.pending_attempt_id,   // the last attempt has a theory answer waiting for the teacher to mark it
   };
 }
 
@@ -230,16 +255,20 @@ export const learnRoutes = actionEndpoint({
       await touch(db, enrollment.id, quiz.id);
       const [{ rows: [s] }, { rows: attempts }] = await Promise.all([
         query(`SELECT * FROM quiz_states WHERE enrollment_id = $1 AND quiz_id = $2`, [enrollment.id, quiz.id]),
-        query(`SELECT score, passed, created_at FROM quiz_attempts WHERE enrollment_id = $1 AND quiz_id = $2 ORDER BY created_at DESC LIMIT 20`, [enrollment.id, quiz.id]),
+        query(`SELECT score, passed, status, marks, marked_at, created_at FROM quiz_attempts WHERE enrollment_id = $1 AND quiz_id = $2 ORDER BY created_at DESC LIMIT 20`, [enrollment.id, quiz.id]),
       ]);
-      return { quiz: learnerQuiz(quiz), state: quizStateView(s), attempts };
+      // marks: per theory question, the teacher's score (out of max) and comment, once marked
+      return { quiz: learnerQuiz(quiz), state: quizStateView(s),
+        attempts: attempts.map((a) => ({ score: a.score === null ? null : Number(a.score), passed: a.passed, pending: a.status === 'pending',
+          marks: a.marks ?? null, markedAt: a.marked_at, created_at: a.created_at })) };
     },
   },
 
   /** QZ-01/QZ-02: pass mark, attempts and lock time come from the organisation (default 70%, 3, 24h). */
   submitQuiz: {
     auth: ['student'],   // learning and certificates are for Student accounts only
-    schema: z.object({ courseId: id, quizId: itemRef, answers: z.record(z.string(), z.array(z.string().max(64)).max(10)) }),
+    // answers: option ids for choice questions, or the written answer (text) for a theory question
+    schema: z.object({ courseId: id, quizId: itemRef, answers: z.record(z.string(), z.union([z.array(z.string().max(64)).max(10), z.string().max(30_000)])) }),
     run: async (ctx) => tx(async (db) => {
       const { course, enrollment } = await requireEnrollment(db, ctx, ctx.data.courseId, true);
       const quiz = findItem(course.live_content, ctx.data.quizId, 'quiz');
@@ -248,6 +277,11 @@ export const learnRoutes = actionEndpoint({
       await db.query(`INSERT INTO quiz_states (enrollment_id, quiz_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`, [enrollment.id, quiz.id]);
       const { rows: [s] } = await db.query(`SELECT * FROM quiz_states WHERE enrollment_id = $1 AND quiz_id = $2 FOR UPDATE`, [enrollment.id, quiz.id]);
       if (s.passed_at) fail(409, 'You have already passed this quiz');
+      if (s.pending_attempt_id) fail(409, 'Your last attempt is waiting for marking. You can try again once it is marked.', { code: 'QUIZ_PENDING' });
+      for (const q of quiz.questions.filter(isTheory)) {
+        const words = wordCount(ctx.data.answers[q.id]);
+        if (q.wordLimit && words > q.wordLimit) fail(400, `Your answer to question ${quiz.questions.indexOf(q) + 1} is ${words} words; the limit is ${q.wordLimit}`, { code: 'TOO_LONG' });
+      }
       const now = new Date();
       let used = s.attempts_used;
       if (s.locked_until && new Date(s.locked_until) > now) {
@@ -258,6 +292,7 @@ export const learnRoutes = actionEndpoint({
 
       const g = gradeQuiz(quiz, ctx.data.answers);
       used += 1;
+      if (g.pending) return submitForMarking(db, ctx, { course, enrollment, quiz, used, autoCorrect: g.correct });
       const lockedUntil = !g.passed && used >= maxAttempts ? new Date(now.getTime() + lockHours * 3600 * 1000) : null;
       const { rows: [ns] } = await db.query(
         `UPDATE quiz_states SET attempts_used = $3, locked_until = $4, passed_at = CASE WHEN $5 THEN now() ELSE passed_at END,
