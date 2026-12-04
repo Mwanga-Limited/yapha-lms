@@ -25,6 +25,7 @@ import { PaymentResult } from './pages/student/PaymentResult';
 import { AdminPayments } from './pages/admin/Payments';
 import { AdminReferrals } from './pages/admin/Referrals';
 import { CourseEditor } from './pages/teacher/CourseEditor';
+import { Marking } from './pages/Marking';
 import { TeachHome } from './pages/teacher/TeachHome';
 import { AdminSettings } from './pages/admin/Settings';
 import { useAuth } from './auth';
@@ -70,6 +71,7 @@ export function App() {
 
         <Route path="teach" element={<Guard personal><TeachHome /></Guard>} />
         <Route path="teach/courses/:id" element={<Guard roles={['teacher', 'admin']}><CourseEditor /></Guard>} />
+        <Route path="marking" element={<Guard roles={['teacher', 'admin']}><Marking /></Guard>} />
 
         <Route path="admin" element={<Guard roles={['admin']}><AdminDashboard /></Guard>} />
         <Route path="admin/reviews" element={<Guard roles={['admin']}><AdminReviews /></Guard>} />

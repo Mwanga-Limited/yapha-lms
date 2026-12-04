@@ -50,8 +50,10 @@ export function ContentPreview({ content, compareTo, fileUrls = {} }: { content:
                     <ol className="answer-key">
                       {it.questions.map((q) => (
                         <li key={q.id}>
-                          <strong>{q.prompt || <em>No question text</em>}</strong> <span className="muted small">({q.type === 'multi' ? 'multi-select' : q.type === 'truefalse' ? 'true/false' : 'single choice'})</span>
-                          <ul>{q.options.map((o) => <li key={o.id} className={q.correct.includes(o.id) ? 'key-correct' : ''}>{q.correct.includes(o.id) ? '✓ ' : ''}{o.text}</li>)}</ul>
+                          <strong>{q.prompt || <em>No question text</em>}</strong> <span className="muted small">({q.type === 'multi' ? 'multi-select' : q.type === 'truefalse' ? 'true/false' : q.type === 'theory' ? `written answer, ${q.marks ?? 1} ${(q.marks ?? 1) === 1 ? 'mark' : 'marks'}${q.wordLimit ? `, up to ${q.wordLimit} words` : ''}` : 'single choice'})</span>
+                          {q.type === 'theory'
+                            ? <p className="small">{q.guide ? <>Marking guide: {q.guide}</> : <span className="muted">No marking guide</span>}</p>
+                            : <ul>{q.options.map((o) => <li key={o.id} className={q.correct.includes(o.id) ? 'key-correct' : ''}>{q.correct.includes(o.id) ? '✓ ' : ''}{o.text}</li>)}</ul>}
                         </li>
                       ))}
                     </ol>

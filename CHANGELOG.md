@@ -2,6 +2,10 @@
 
 All notable changes to Yapha LMS. Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+### Added
+- Theory questions: a written answer the course's teacher marks with a score and a comment. Quizzes with one wait for marking; teachers and Admins see a Marking page (Waiting for marking / Marked); the learner sees the score and comments. Migration `013_theory_questions.sql`.
+
 ## [1.0.1] - 2026-11-30
 ### Added
 - Course unlocking. Sections open in order in every course: each opens when every lesson in the one before is complete and every quiz is passed. Optionally a course opens a set number of hours or days after enrolment. Teachers set the delay with the course content (it takes effect on approval); Admins can set it directly (`courses` `setUnlock`, audited as `course.unlock_set`). The server refuses locked lessons and quizzes; the player shows locks and why.

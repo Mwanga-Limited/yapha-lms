@@ -9,7 +9,9 @@ import { unlockSchema } from './unlock.js';
  *   completion: { lessons: [lessonId], quizzes: [quizId] }      // teacher-defined completion rule
  * }
  * Lesson: { id, kind:'lesson', title, type:'video'|'text'|'file', body, videoUrl, fileId, fileName, preview, durationMin }
- * Quiz:   { id, kind:'quiz', title, description, questions: [{ id, type:'single'|'multi'|'truefalse', prompt, options:[{id,text}], correct:[optionId] }] }
+ * Quiz:   { id, kind:'quiz', title, description, questions: [{ id, type:'single'|'multi'|'truefalse'|'theory', prompt, options:[{id,text}], correct:[optionId] }] }
+ *         A theory question has no options: the learner writes an answer and the teacher marks it out of `marks`, using
+ *         the private `guide`; `wordLimit` optionally caps the answer's length.
  * Item ids are stable across versions so learner progress survives re-approval.
  */
 
@@ -23,10 +25,14 @@ const text = (max) => z.string().max(max).default('');
 const option = z.object({ id: itemId, text: text(500) });
 const question = z.object({
   id: itemId,
-  type: z.enum(['single', 'multi', 'truefalse']),
+  type: z.enum(['single', 'multi', 'truefalse', 'theory']),
   prompt: text(2000),
   options: z.array(option).max(10).default([]),
   correct: z.array(itemId).max(10).default([]),
+  // Theory questions only: the most marks a teacher can award, a marking guide learners never see, an optional word limit.
+  marks: z.number().int('Use whole marks').min(1, 'A question is worth at least 1 mark').max(100, 'A question is worth at most 100 marks').default(1),
+  guide: text(4000),
+  wordLimit: z.number().int().min(1).max(5000).nullable().default(null),
 });
 const lesson = z.object({
   id: itemId, kind: z.literal('lesson'), title: text(200),
@@ -71,6 +77,7 @@ export function normaliseContent(raw) {
       if (it.kind === 'quiz') {
         for (const q of it.questions) {
           if (q.type === 'truefalse') q.options = [{ id: 'true', text: 'True' }, { id: 'false', text: 'False' }];
+          if (q.type === 'theory') { q.options = []; q.correct = []; } else { q.marks = 1; q.guide = ''; q.wordLimit = null; }
           const ids = new Set(q.options.map((o) => o.id));
           q.correct = [...new Set(q.correct)].filter((x) => ids.has(x));
         }
@@ -112,6 +119,7 @@ export function submissionProblems(course, content) {
     q.questions.forEach((qq, i) => {
       const n = `${name}, question ${i + 1}`;
       if (!qq.prompt.trim()) p.push(`${n}: add the question text`);
+      if (qq.type === 'theory') return;   // written answer: no options to check
       if (qq.options.length < 2) p.push(`${n}: add at least two options`);
       if (qq.options.some((o) => !o.text.trim())) p.push(`${n}: an option is empty`);
       if (!qq.correct.length) p.push(`${n}: mark the correct answer`);
@@ -125,7 +133,9 @@ export function submissionProblems(course, content) {
 export function learnerQuiz(quiz) {
   return {
     id: quiz.id, title: quiz.title, description: quiz.description,
-    questions: quiz.questions.map((q) => ({ id: q.id, type: q.type, prompt: q.prompt, options: q.options })),
+    questions: quiz.questions.map((q) => (q.type === 'theory'
+      ? { id: q.id, type: q.type, prompt: q.prompt, options: [], marks: q.marks, wordLimit: q.wordLimit }   // never the marking guide
+      : { id: q.id, type: q.type, prompt: q.prompt, options: q.options })),
   };
 }
 
@@ -142,15 +152,33 @@ export function outlineOf(content) {
 }
 
 /** Auto-grade (multi-select must match exactly). */
+export const isTheory = (q) => q.type === 'theory';
+export const wordCount = (t) => (String(t ?? '').trim().match(/\S+/g) ?? []).length;
+
+/**
+ * Mark a submitted quiz. Auto-marked questions are worth 1 point each; a theory question is worth its `marks`.
+ * A quiz with theory questions can't be finished here: it returns pending (score null) until the teacher marks it.
+ */
 export function gradeQuiz(quiz, answers) {
-  const results = quiz.questions.map((q) => {
-    const given = [...new Set((answers?.[q.id] ?? []).map(String))].sort();
+  const auto = quiz.questions.filter((q) => !isTheory(q));
+  const results = auto.map((q) => {
+    const a = answers?.[q.id];
+    const given = [...new Set((Array.isArray(a) ? a : []).map(String))].sort();
     const want = [...q.correct].sort();
     return { questionId: q.id, correct: given.length === want.length && given.every((g, i) => g === want[i]) };
   });
   const correct = results.filter((r) => r.correct).length;
+  if (quiz.questions.some(isTheory)) return { pending: true, score: null, passed: false, results, correct, total: auto.length };
   const score = quiz.questions.length ? Math.round((correct / quiz.questions.length) * 10000) / 100 : 0;
-  return { score, passed: score >= quizRules().passMark, results, correct, total: quiz.questions.length };
+  return { pending: false, score, passed: score >= quizRules().passMark, results, correct, total: quiz.questions.length };
+}
+
+/** The final score of a marked attempt: auto-marked points plus the teacher's marks, out of every question's points. */
+export function finalScore(quiz, autoCorrect, marks) {
+  const total = quiz.questions.reduce((n, q) => n + (isTheory(q) ? q.marks : 1), 0);
+  const earned = autoCorrect + quiz.questions.filter(isTheory).reduce((n, q) => n + (marks[q.id]?.score ?? 0), 0);
+  const score = total ? Math.round((earned / total) * 10000) / 100 : 0;
+  return { score, passed: score >= quizRules().passMark, earned, total };
 }
 
 /** Progress for a course: all lessons + quizzes count toward the bar; the rule decides completion (CC-01). */

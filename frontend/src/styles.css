@@ -805,3 +805,26 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .detail-changes td { white-space: pre-line; overflow-wrap: anywhere; }
 .detail-changes td:first-child { white-space: nowrap; font-weight: 600; }
 .thumb-sm { width: 96px; height: auto; border-radius: 6px; display: block; }
+
+/* Theory questions: the written answer, the teacher's marks and comments, and the Marking page */
+.theory-edit { display: grid; gap: 8px; }
+.theory-badge { margin-left: 8px; vertical-align: middle; }
+.theory-answer { display: grid; gap: 4px; margin-top: 8px; }
+.theory-answer textarea { width: 100%; min-height: 140px; font: inherit; line-height: 1.6; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--card); color: var(--ink); resize: vertical; }
+.theory-answer textarea:focus { outline: 2px solid var(--hl); outline-offset: 1px; }
+.teacher-feedback { margin: 12px 0; }
+.teacher-feedback h3 { margin: 0 0 8px; }
+.feedback-item + .feedback-item { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.feedback-comment { margin: 6px 0 0; padding: 8px 12px; border-left: 3px solid var(--hl); border-radius: 0; background: var(--wash); white-space: pre-line; }
+.marking-list { display: grid; gap: 16px; }
+.marking-panel { display: grid; gap: 12px; }
+.marking-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+.marking-head h2 { margin: 0; }
+.marking-question { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 6px; }
+.marking-prompt { font-weight: 600; margin: 0; }
+.marking-answer { margin: 0; padding: 10px 14px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--r); white-space: pre-line; }
+.marking-guide { margin: 0; }
+.mark-inputs { align-items: flex-start; }
+.mark-inputs .field:first-child { max-width: 160px; }
+.mark-inputs .field:last-child { flex: 1; min-width: 240px; }
+tr.row-open td { background: var(--wash); }

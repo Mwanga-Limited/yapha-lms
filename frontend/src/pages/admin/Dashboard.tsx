@@ -12,6 +12,7 @@ export const adminLinks = [
   { to: '/admin/applications', label: 'Teacher applications' },
   { to: '/admin/users', label: 'Users' },
   { to: '/admin/courses', label: 'All courses' },
+  { to: '/marking', label: 'Marking' },
   { to: '/admin/certificates', label: 'Certificates' },
   { to: '/admin/payments', label: 'Payments' },
   { to: '/admin/referrals', label: 'Referrals' },
