@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { newId, upload, type Content, type Item, type LessonItem, type LessonType, type Question, type QuizItem } from '../../api';
 import { useTenant } from '../../auth';
 import { Button, Field, Select, TextArea, useAction } from '../../ui';
-import { UnlockDelayField } from '../../components/UnlockSetting';
+import { ModuleUnlockField, moduleUnlockSummary } from '../../components/UnlockSetting';
 
 type Mutate = (fn: (c: Content) => void) => void;
 
@@ -180,9 +180,7 @@ export function ContentBuilder({ value, onChange }: { value: Content; onChange: 
         })}>Require everything</button>}
       </div>
       <div className="rule-bar unlock-bar">
-        <span><strong>Unlocking:</strong> sections open in order. A learner opens the next section after completing every lesson and passing every quiz in the one before it.</span>
-        <UnlockDelayField value={value.unlock?.afterHours ?? null} onChange={(afterHours) => mutate((c) => { c.unlock = { afterHours }; })} />
-        <small className="hint">A change here takes effect when an Admin approves the course.</small>
+        <span><strong>Unlocking:</strong> learners complete the previous module (every lesson and quiz) to open the next one. You can also set an unlock time for any module (below its title); changes take effect when an Admin approves the course.</span>
       </div>
       {value.sections.map((s, si) => (
         <section key={s.id} className="section-edit">
@@ -202,6 +200,10 @@ export function ContentBuilder({ value, onChange }: { value: Content; onChange: 
               }}>✕</button>
             </div>
           </div>
+          <details className="module-unlock">
+            <summary>{moduleUnlockSummary(s.unlock, si === 0)} <span className="link-btn">{s.unlock ? 'Change' : 'Set unlock time'}</span></summary>
+            <ModuleUnlockField name={`unlock-${s.id}`} value={s.unlock} onChange={(u) => mutate((c) => { c.sections[si].unlock = u; })} />
+          </details>
           {s.items.map((it, ii) => (
             <ItemEditor key={it.id} it={it} si={si} ii={ii} count={s.items.length} mutate={mutate} open={openId === it.id}
               toggle={() => setOpenId(openId === it.id ? null : it.id)}

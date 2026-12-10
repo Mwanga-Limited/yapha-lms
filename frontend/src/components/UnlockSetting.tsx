@@ -3,18 +3,31 @@ import { useState } from 'react';
 /** The longest delay the server accepts (a year, in hours). */
 export const MAX_UNLOCK_HOURS = 365 * 24;
 
+/** A module's optional opening time: so many hours after the learner enrolled, or a fixed date and time (UTC ISO). */
+export type ModuleUnlock = { afterHours: number } | { at: string };
+
 /** "2 days", "36 hours", "1 hour". */
 export function describeDelay(hours: number): string {
   if (hours % 24 === 0) { const d = hours / 24; return `${d} ${d === 1 ? 'day' : 'days'}`; }
   return `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
 }
 
-/** How a course unlocks, in one sentence, for teachers, Admins and learners. */
-export function describeUnlock(afterHours: number | null | undefined): string {
-  return afterHours
-    ? `The course opens ${describeDelay(afterHours)} after a learner enrols. Then each section opens when the one before it is complete.`
-    : 'The course opens as soon as a learner enrols. Each section opens when the one before it is complete.';
+/** "15 Jan 2027, 09:00" in the viewer's time zone. */
+export const formatOpensAt = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+/** "This module opens 3 days after enrolling" / "This module opens at 15 Jan 2027, 09:00" / null (no set time). */
+export function describeModuleUnlock(u: { afterHours?: number; at?: string } | null | undefined): string | null {
+  if (u?.at) return `This module opens at ${formatOpensAt(u.at)}`;
+  if (u?.afterHours) return `This module opens ${describeDelay(u.afterHours)} after enrolling`;
+  return null;
 }
+
+export const COMPLETE_PREVIOUS = 'Complete the previous module to open this module';
+
+/** What the editor shows under a module title: its set time, or the completion rule (module 1 has no previous module). */
+export const moduleUnlockSummary = (u: { afterHours?: number; at?: string } | null | undefined, first: boolean) =>
+  describeModuleUnlock(u) ?? (first ? 'No set unlock time' : COMPLETE_PREVIOUS);
 
 type Unit = 'hours' | 'days';
 const split = (h: number | null): { amount: string; unit: Unit } =>
@@ -28,44 +41,63 @@ export function delayProblem(amount: string, unit: Unit): string | null {
   return null;
 }
 
+/** A date for <input type="datetime-local">: "2027-01-15T09:00" in the viewer's time zone. */
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+type Mode = 'none' | 'after' | 'at';
+const modeOf = (u: { afterHours?: number; at?: string } | null | undefined): Mode => (u?.at ? 'at' : u?.afterHours ? 'after' : 'none');
+
 /**
- * Optional time-based unlocking: "as soon as the learner enrols" or "after a delay" of so many hours or days.
- * Calls onChange with the delay in hours (null = no delay) whenever the choice is valid; invalid input is shown, not sent.
+ * A module's optional unlock time. Every module also unlocks only once the module before it is complete (automatic, not a
+ * choice here). Options: no set time, a set time after enrolling (hours or days), or a set date and time (typed in the
+ * viewer's time zone, sent as UTC). Calls onChange only with valid values.
  */
-export function UnlockDelayField({ value, onChange, disabled }: { value: number | null; onChange: (afterHours: number | null) => void; disabled?: boolean }) {
-  const [delayed, setDelayed] = useState(!!value);
-  const [{ amount, unit }, setParts] = useState(() => split(value));
-  const problem = delayed ? delayProblem(amount, unit) : null;
-  const emit = (on: boolean, a: string, u: Unit) => {
-    if (!on) return onChange(null);
-    if (!delayProblem(a, u)) onChange(u === 'days' ? Number(a) * 24 : Number(a));
+export function ModuleUnlockField({ value, onChange, name }: {
+  value: { afterHours?: number; at?: string } | null | undefined; onChange: (u: ModuleUnlock | null) => void; name: string;
+}) {
+  const [mode, setMode] = useState<Mode>(modeOf(value));
+  const [{ amount, unit }, setParts] = useState(() => split(value?.afterHours ?? null));
+  const [when, setWhen] = useState(value?.at ? toLocalInput(value.at) : '');
+  const delayError = mode === 'after' ? delayProblem(amount, unit) : null;
+  const dateError = mode === 'at' && (when === '' || Number.isNaN(new Date(when).getTime())) ? 'Choose a date and time.' : null;
+  const emit = (m: Mode, a: string, u: Unit, w: string) => {
+    if (m === 'none') return onChange(null);
+    if (m === 'after' && !delayProblem(a, u)) return onChange({ afterHours: u === 'days' ? Number(a) * 24 : Number(a) });
+    if (m === 'at' && w && !Number.isNaN(new Date(w).getTime())) return onChange({ at: new Date(w).toISOString() });
+  };
+  const pick = (m: Mode) => {
+    const a = m === 'after' && !amount ? '1' : amount;
+    setMode(m); setParts({ amount: a, unit }); emit(m, a, unit, when);
   };
   return (
-    <fieldset className="unlock-field plain" disabled={disabled}>
-      <legend>When the course opens</legend>
-      <label className="radio-row">
-        <input type="radio" name="unlock-when" checked={!delayed} onChange={() => { setDelayed(false); emit(false, amount, unit); }} />
-        As soon as the learner enrols
-      </label>
-      <label className="radio-row">
-        <input type="radio" name="unlock-when" checked={delayed} onChange={() => {
-          const a = amount || '2';
-          setDelayed(true); setParts({ amount: a, unit }); emit(true, a, unit);
-        }} />
-        After a delay
-      </label>
-      {delayed && (
+    <fieldset className="unlock-field plain">
+      <legend>Unlock time (optional)</legend>
+      <label className="radio-row"><input type="radio" name={name} checked={mode === 'none'} onChange={() => pick('none')} /> No set time</label>
+      <label className="radio-row"><input type="radio" name={name} checked={mode === 'after'} onChange={() => pick('after')} /> Unlocks after a set time after enrolling</label>
+      {mode === 'after' && (
         <div className="unlock-delay">
-          <input type="number" aria-label="Delay" min={1} step={1} inputMode="numeric" value={amount} aria-invalid={!!problem || undefined}
-            onChange={(e) => { setParts({ amount: e.target.value, unit }); emit(true, e.target.value, unit); }} />
-          <select aria-label="Delay unit" value={unit} onChange={(e) => { const u = e.target.value as Unit; setParts({ amount, unit: u }); emit(true, amount, u); }}>
+          <input type="number" aria-label="Unlocks after" min={1} step={1} inputMode="numeric" value={amount} aria-invalid={!!delayError || undefined}
+            onChange={(e) => { setParts({ amount: e.target.value, unit }); emit('after', e.target.value, unit, when); }} />
+          <select aria-label="Unlocks after unit" value={unit} onChange={(e) => { const u = e.target.value as Unit; setParts({ amount, unit: u }); emit('after', amount, u, when); }}>
             <option value="hours">hours</option>
             <option value="days">days</option>
           </select>
           <span className="muted small">after enrolling</span>
         </div>
       )}
-      {problem && <small className="field-error">{problem}</small>}
+      <label className="radio-row"><input type="radio" name={name} checked={mode === 'at'} onChange={() => pick('at')} /> Unlocks after a set time or date</label>
+      {mode === 'at' && (
+        <div className="unlock-delay">
+          <input type="datetime-local" aria-label="Unlocks on" value={when} aria-invalid={!!dateError || undefined}
+            onChange={(e) => { setWhen(e.target.value); emit('at', amount, unit, e.target.value); }} />
+          <span className="muted small">your local time</span>
+        </div>
+      )}
+      {(delayError || dateError) && <small className="field-error">{delayError || dateError}</small>}
     </fieldset>
   );
 }

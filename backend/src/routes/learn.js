@@ -9,7 +9,7 @@ import { fail, notFound } from '../lib/errors.js';
 import { activeEnrollment, checkCompletion, learnerState, loadCourseWithLive } from '../lib/learning.js';
 import { emails } from '../lib/mailer.js';
 import { notify } from '../lib/notify.js';
-import { requireUnlocked, sectionAccess, unlockOf } from '../lib/unlock.js';
+import { requireUnlocked, sectionAccess } from '../lib/unlock.js';
 import { findReferrer } from '../lib/referrals.js';
 import { courseMeta, courseRef, lessonPayload } from './courses.js';
 
@@ -112,7 +112,7 @@ export const learnRoutes = actionEndpoint({
       const access = sectionAccess(course.live_content, enrollment, st);
       const outline = outlineOf(course.live_content).map((s, i) => ({
         ...s,
-        // locked: why the learner can't open this section yet ({ reason: 'time', opensAt } or { reason: 'completion', after })
+        // locked: why the learner can't open this module yet ({ reason: 'completion', after } or { reason: 'time', opensAt })
         locked: access[i].open ? null : { reason: access[i].reason, opensAt: access[i].opensAt ?? null, after: access[i].after ?? null },
         items: s.items.map((it) => ({
           ...it,
@@ -127,7 +127,6 @@ export const learnRoutes = actionEndpoint({
         course: { ...courseMeta(course), teacherName: course.teacher_name },
         outline,
         progress: computeProgress(course.live_content, st.completed, st.passed),
-        unlock: { ...unlockOf(course.live_content), enrolledAt: enrollment.enrolled_at },
         resumeItemId: enrollment.last_item_id && openIds.has(enrollment.last_item_id) ? enrollment.last_item_id : null,
         completedAt: enrollment.completed_at,
         certificate: cert ? { code: cert.code, issuedAt: cert.issued_at, revoked: !!cert.revoked_at, revokeReason: cert.revoke_reason } : null,
