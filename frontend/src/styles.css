@@ -805,3 +805,10 @@ fieldset.plain { border: 0; padding: 0; margin: 0; min-width: 0; }
 .detail-changes td { white-space: pre-line; overflow-wrap: anywhere; }
 .detail-changes td:first-child { white-space: nowrap; font-weight: 600; }
 .thumb-sm { width: 96px; height: auto; border-radius: 6px; display: block; }
+.module-unlock { margin: 0 0 10px; font-size: var(--step--1); }
+.module-unlock > summary { cursor: pointer; color: var(--ink-2); list-style: none; display: flex; gap: 8px; align-items: center; }
+.module-unlock > summary::-webkit-details-marker { display: none; }
+.module-unlock[open] > summary { margin-bottom: 8px; }
+.module-unlock .unlock-field { padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.module-time { margin-left: 8px; vertical-align: middle; font-weight: 600; }
+.unlock-delay input[type="datetime-local"] { width: auto; min-width: 230px; }

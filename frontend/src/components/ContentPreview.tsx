@@ -1,3 +1,4 @@
+import { describeModuleUnlock } from './UnlockSetting';
 import { safeHttpUrl, type Content, type Item } from '../api';
 import { plural } from '../ui';
 
@@ -24,7 +25,7 @@ export function ContentPreview({ content, compareTo, fileUrls = {} }: { content:
     <div className="preview">
       {content.sections.map((s, si) => (
         <section key={s.id} className="preview-section">
-          <h3>Section {si + 1}: {s.title || <em>Untitled</em>}</h3>
+          <h3>Module {si + 1}: {s.title || <em>Untitled</em>}{describeModuleUnlock(s.unlock) && <span className="badge badge-draft module-time">{describeModuleUnlock(s.unlock)}</span>}</h3>
           {s.items.map((it) => {
             const ch = change(it);
             return (

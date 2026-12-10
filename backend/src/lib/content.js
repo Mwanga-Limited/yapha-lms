@@ -1,6 +1,6 @@
 import { currentTenant, settingsOf } from './tenant.js';
 import { z } from 'zod';
-import { unlockSchema } from './unlock.js';
+import { moduleUnlockSchema } from './unlock.js';
 
 /*
  * Course content stored per version (JSONB):
@@ -42,16 +42,18 @@ const quiz = z.object({
   id: itemId, kind: z.literal('quiz'), title: text(200), description: text(2000),
   questions: z.array(question).max(100).default([]),
 });
-const section = z.object({ id: itemId, title: text(200), items: z.array(z.discriminatedUnion('kind', [lesson, quiz])).max(200).default([]) });
+const section = z.object({
+  id: itemId, title: text(200), items: z.array(z.discriminatedUnion('kind', [lesson, quiz])).max(200).default([]),
+  unlock: moduleUnlockSchema,   // optional opening time for this module (modules always open in order: see lib/unlock.js)
+});
 
 /** Lenient schema: drafts may be incomplete. Strict checks happen on submit (CR-01). */
 export const contentSchema = z.object({
   sections: z.array(section).max(100).default([]),
   completion: z.object({ lessons: z.array(itemId).default([]), quizzes: z.array(itemId).default([]) }).default({ lessons: [], quizzes: [] }),
-  unlock: unlockSchema,   // optional time-based unlocking (sections always unlock in order: see lib/unlock.js)
 });
 
-export const emptyContent = () => ({ sections: [], completion: { lessons: [], quizzes: [] }, unlock: { afterHours: null } });
+export const emptyContent = () => ({ sections: [], completion: { lessons: [], quizzes: [] } });
 
 export const flatItems = (content) => (content?.sections ?? []).flatMap((s) => s.items.map((it) => ({ ...it, sectionId: s.id, sectionTitle: s.title })));
 export const lessonsOf = (c) => flatItems(c).filter((i) => i.kind === 'lesson');
@@ -132,7 +134,7 @@ export function learnerQuiz(quiz) {
 /** Outline for catalog / player: titles and types only. */
 export function outlineOf(content) {
   return (content?.sections ?? []).map((s) => ({
-    id: s.id, title: s.title,
+    id: s.id, title: s.title, unlock: s.unlock ?? null,   // the module's optional opening time
     items: s.items.map((it) => it.kind === 'lesson'
       ? { id: it.id, kind: 'lesson', title: it.title, type: it.type, preview: it.preview, durationMin: it.durationMin,
           required: content.completion.lessons.includes(it.id) }

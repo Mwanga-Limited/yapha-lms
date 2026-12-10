@@ -243,12 +243,12 @@ Build the `Dockerfile`, copy `deploy/.env.production.example` to `deploy/.env.pr
 - **Teachers and students** see their totals (enrolments and courses) and, per course, each learner's name, date and email with most of it hidden (`b***@example.com`).
 - **Admins** see **Admin › Referrals**: every member whose code was used, with the same totals and, per course, each learner's **full** email, name and date.
 
-## Course unlocking
+## Module unlocking
 
-- **Sections open in order, in every course.** Section 1 is open when a learner enrols. Each later section opens when every lesson in the section before it is complete (under its own rules: a video must be watched) and every quiz in it is passed. Free preview lessons are always open.
-- **Optional delay (time-based unlocking).** A course can open a set number of hours or days after each learner enrols, e.g. 48 hours. Until then every section is locked (preview lessons stay open); after that, sections open in order as above.
-- **Who sets the delay:** the teacher, on **Lessons & quizzes › Unlocking**; it takes effect when an Admin approves the course or revision. An Admin can also set it directly on **Admin › All courses › course › Unlocking**; that applies straight away and is audited (`course.unlock_set`).
-- **Enforced by the server:** a locked lesson or quiz can't be opened, watched, completed or attempted (423 `SECTION_LOCKED` / `COURSE_LOCKED`). The player shows a lock and why: “Complete “Basics” first” or the date and time the course opens. Progress learners already had is kept.
+- **Modules open in order, in every course.** Module 1 is open when a learner enrols. Each later module opens when every lesson in the module before it is complete (under its own rules: a video must be watched) and every quiz in it is passed. Free preview lessons are always open.
+- **Optional unlock time for any module.** On **Lessons & quizzes**, under a module's title (it reads “Complete the previous module to open this module”), click **Set unlock time** and choose: **No set time** (the default), **Unlocks after a set time after enrolling** (hours or days), or **Unlocks after a set time or date** (a fixed date and time, typed in local time, stored in UTC). A module with a time unlocks only when both are met: the module before it is complete **and** its time has come.
+- A teacher's change takes effect when an Admin approves the course; Admins change times through **Edit course** and approve.
+- **Enforced by the server:** a locked lesson or quiz can't be opened, watched, completed or attempted (423 `SECTION_LOCKED` / `MODULE_LOCKED`). The player shows a lock and why: “Complete the previous module to open this module” or “This module opens at …”. The course page shows each module's unlock time. Progress learners already had is kept.
 
 ## Editing a published course
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import {
-  agent, auditCount, buy, call, correctAnswers, loginRoot, makeTeacher, pool, registerStudent, resetDb, watchVideo, wrongAnswers,
+  agent, buy, call, correctAnswers, loginRoot, makeTeacher, pool, registerStudent, resetDb, watchVideo, wrongAnswers,
 } from './helpers.js';
 
 let root, teacher;
@@ -17,8 +17,8 @@ const quiz = (id) => ({ id, kind: 'quiz', title: 'Check-in', questions: [
   { id: 'b', type: 'truefalse', prompt: 'The sky is blue', correct: ['true'] },
   { id: 'c', type: 'multi', prompt: 'Even numbers', options: [{ id: 'm', text: '2' }, { id: 'n', text: '3' }, { id: 'o', text: '4' }], correct: ['m', 'o'] },
 ] });
-/** Three sections: a reading + a quiz, then a video, then a reading and a free preview lesson. */
-const threeSections = (unlock) => ({
+/** Three modules: a reading + a quiz, then a video, then a reading and a free preview lesson. times: { s2: { afterHours: 48 } }… */
+const threeSections = (times = {}) => withTimes({
   sections: [
     { id: 's1', title: 'Basics', items: [{ id: 't1', kind: 'lesson', title: 'Read me', type: 'text', body: 'Hi' }, quiz('q1')] },
     { id: 's2', title: 'Watch', items: [{ id: 'v2', kind: 'lesson', title: 'Video', type: 'video', videoUrl: 'https://example.com/v.mp4' }] },
@@ -28,13 +28,13 @@ const threeSections = (unlock) => ({
     ] },
   ],
   completion: { lessons: ['t1', 'v2', 't3'], quizzes: ['q1'] },
-  ...(unlock ? { unlock } : {}),
-});
+}, times);
+const withTimes = (content, times) => ({ ...content, sections: content.sections.map((s) => (s.id in times ? { ...s, unlock: times[s.id] } : s)) });
 
-async function course(title, unlock) {
+async function course(title, times) {
   const { body: { id } } = await call(teacher, 'courses', 'create', { title }).expect(200);
   await call(teacher, 'courses', 'updateMeta', { id, title, summary: 's', category: 'Maths', outline: 'o', suggestedPrice: 5000 }).expect(200);
-  await call(teacher, 'courses', 'saveContent', { id, content: threeSections(unlock) }).expect(200);
+  await call(teacher, 'courses', 'saveContent', { id, content: threeSections(times) }).expect(200);
   await call(teacher, 'courses', 'submit', { id }).expect(200);
   const q = (await call(root, 'admin', 'reviewQueue')).body.queue.find((x) => x.course.id === id);
   await call(root, 'admin', 'approveCourse', { versionId: q.versionId }).expect(200);
@@ -47,7 +47,7 @@ const lockOf = (p) => p.outline.map((s) => s.locked?.reason ?? 'open');
 const enrolledHoursAgo = (s, id, hours) => pool.query(
   `UPDATE enrollments SET enrolled_at = now() - make_interval(hours => $3) WHERE user_id = $1 AND course_id = $2`, [s.id, id, hours]);
 
-describe('Completion-based unlocking (every course)', () => {
+describe('Modules open in order (every course)', () => {
   test('only Section 1 is open; each section opens when the one before it is complete', async () => {
     const id = await course('In Order');
     const s = await registerStudent('Orderly');
@@ -106,82 +106,81 @@ describe('Completion-based unlocking (every course)', () => {
   });
 });
 
-describe('Time-based unlocking (optional)', () => {
-  test('with a delay, the whole course opens that long after enrolment, then sections unlock in order', async () => {
-    const id = await course('Two Day Wait', { afterHours: 48 });
+describe('Module opening times (optional)', () => {
+  test('a module can open a set time after enrolment; it also needs the module before it to be complete', async () => {
+    const id = await course('Module Wait', { s2: { afterHours: 48 } });
     const s = await registerStudent('Patient');
     await buy(s, id);
+    // Module 1 done straight away: Module 2 still waits for its time.
+    await call(s.a, 'learn', 'completeLesson', { courseId: id, lessonId: 't1' }).expect(200);
+    await call(s.a, 'learn', 'submitQuiz', { courseId: id, quizId: 'q1', answers: correctAnswers }).expect(200);
     let p = await player(s, id);
-    assert.deepEqual(lockOf(p), ['time', 'time', 'time']);
-    assert.equal(p.unlock.afterHours, 48);
-    const opens = new Date(p.outline[0].locked.opensAt).getTime();
+    assert.deepEqual(lockOf(p), ['open', 'time', 'completion']);
+    const opens = new Date(p.outline[1].locked.opensAt).getTime();
     assert.ok(Math.abs(opens - (Date.now() + 48 * 3600e3)) < 60_000, 'opens 48 hours after enrolling');
-    const r = await call(s.a, 'learn', 'lesson', { courseId: id, lessonId: 't1' }).expect(423);
-    assert.equal(r.body.code, 'COURSE_LOCKED');
-    await call(s.a, 'learn', 'quiz', { courseId: id, quizId: 'q1' }).expect(423);
-    await call(s.a, 'learn', 'submitQuiz', { courseId: id, quizId: 'q1', answers: correctAnswers }).expect(423);
-    await call(s.a, 'learn', 'lesson', { courseId: id, lessonId: 'p3' }).expect(200);   // preview stays open
-
+    const r = await call(s.a, 'learn', 'lesson', { courseId: id, lessonId: 'v2' }).expect(423);
+    assert.equal(r.body.code, 'MODULE_LOCKED');
+    await call(s.a, 'learn', 'savePosition', { courseId: id, lessonId: 'v2', positionSec: 5, durationSec: 60 }).expect(423);
     await enrolledHoursAgo(s, id, 47);
-    assert.deepEqual(lockOf(await player(s, id)), ['time', 'time', 'time']);
+    assert.deepEqual(lockOf(await player(s, id)), ['open', 'time', 'completion']);
     await enrolledHoursAgo(s, id, 48);
     p = await player(s, id);
+    assert.deepEqual(lockOf(p), ['open', 'open', 'completion']);
+    await call(s.a, 'learn', 'lesson', { courseId: id, lessonId: 'v2' }).expect(200);
+  });
+
+  test('the time passing is not enough: the module before must still be complete', async () => {
+    const id = await course('Time Then Order', { s2: { afterHours: 1 } });
+    const s = await registerStudent('Not Done Yet');
+    await buy(s, id);
+    await enrolledHoursAgo(s, id, 5);   // time has come, Module 1 not done
+    const p = await player(s, id);
     assert.deepEqual(lockOf(p), ['open', 'completion', 'completion']);
-    await call(s.a, 'learn', 'lesson', { courseId: id, lessonId: 't1' }).expect(200);
+    assert.equal(p.outline[1].locked.after, 'Basics');
   });
 
-  test("the delay is part of the course: invalid values are refused; a course without one opens at once", async () => {
-    const { body: { id } } = await call(teacher, 'courses', 'create', { title: 'Bad Delay' }).expect(200);
-    await call(teacher, 'courses', 'saveContent', { id, content: threeSections({ afterHours: 0 }) }).expect(400);
-    await call(teacher, 'courses', 'saveContent', { id, content: threeSections({ afterHours: 1.5 }) }).expect(400);
-    await call(teacher, 'courses', 'saveContent', { id, content: threeSections({ afterHours: 9000 }) }).expect(400);
-    const ok = await call(teacher, 'courses', 'saveContent', { id, content: threeSections({ afterHours: 7 * 24 }) }).expect(200);
-    assert.deepEqual(ok.body.content.unlock, { afterHours: 168 });
-    const none = await call(teacher, 'courses', 'saveContent', { id, content: threeSections() }).expect(200);
-    assert.deepEqual(none.body.content.unlock, { afterHours: null }, 'no delay unless one is set');
+  test('a module can open at a fixed date and time, the same for everyone; Module 1 can wait too', async () => {
+    const at = '2027-01-15T09:00:00+01:00';   // 9:00 AM in Lagos
+    const id = await course('Fixed Date', { s1: { at } });
+    const s = await registerStudent('Date Learner');
+    await buy(s, id);
+    await enrolledHoursAgo(s, id, 1000);   // enrolling long ago changes nothing for a fixed date
+    const p = await player(s, id);
+    assert.deepEqual(lockOf(p), ['time', 'completion', 'completion']);
+    assert.equal(p.outline[0].locked.opensAt, '2027-01-15T08:00:00.000Z', 'stored and shown in UTC');
+    await call(s.a, 'learn', 'lesson', { courseId: id, lessonId: 't1' }).expect(423);
+    await call(s.a, 'learn', 'lesson', { courseId: id, lessonId: 'p3' }).expect(200);   // free preview stays open
+    const detail = (await call(agent(), 'courses', 'detail', { id })).body;
+    assert.deepEqual(detail.outline[0].unlock, { at: '2027-01-15T08:00:00.000Z' }, 'the course page can show module times');
   });
 
-  test("a teacher's change to the delay only takes effect when an Admin approves it", async () => {
+  test('times are optional, checked when saved, and kept with the course', async () => {
+    const { body: { id } } = await call(teacher, 'courses', 'create', { title: 'Checked Times' }).expect(200);
+    const save = (times) => call(teacher, 'courses', 'saveContent', { id, content: threeSections(times) });
+    await save({ s2: { afterHours: 0 } }).expect(400);
+    await save({ s2: { afterHours: 1.5 } }).expect(400);
+    await save({ s2: { afterHours: 9000 } }).expect(400);
+    await save({ s2: { at: 'next tuesday' } }).expect(400);
+    await save({ s2: { afterHours: 5, at: '2027-01-01T00:00:00Z' } }).expect(400);   // one or the other
+    const ok = (await save({ s2: { afterHours: 7 * 24 }, s3: { at: '2027-03-01T10:30:00+01:00' } }).expect(200)).body.content;
+    assert.deepEqual(ok.sections[1].unlock, { afterHours: 168 });
+    assert.deepEqual(ok.sections[2].unlock, { at: '2027-03-01T09:30:00.000Z' });
+    const none = (await save({}).expect(200)).body.content;
+    assert.equal(none.sections[0].unlock, null, 'no time unless one is set');
+    assert.equal(none.unlock, undefined, 'there is no course-wide delay any more');
+  });
+
+  test("a teacher's change to a module's time only takes effect when an Admin approves it", async () => {
     const id = await course('Teacher Proposes');
     const s = await registerStudent('Early Learner');
     await buy(s, id);
     await call(teacher, 'courses', 'startRevision', { id }).expect(200);
-    await call(teacher, 'courses', 'saveContent', { id, content: threeSections({ afterHours: 24 }) }).expect(200);
+    await call(teacher, 'courses', 'saveContent', { id, content: threeSections({ s1: { afterHours: 24 } }) }).expect(200);
     await call(teacher, 'courses', 'submit', { id }).expect(200);
     assert.deepEqual(lockOf(await player(s, id)), ['open', 'completion', 'completion'], 'not in effect while waiting for review');
-    assert.equal((await call(agent(), 'courses', 'detail', { id })).body.unlock.afterHours, null);
     const q = (await call(root, 'admin', 'reviewQueue')).body.queue.find((x) => x.course.id === id);
     await call(root, 'admin', 'approveCourse', { versionId: q.versionId }).expect(200);
-    assert.deepEqual(lockOf(await player(s, id)), ['time', 'time', 'time'], 'in effect once approved');
-    assert.equal((await call(agent(), 'courses', 'detail', { id })).body.unlock.afterHours, 24);
-  });
-
-  test('an Admin sets the delay directly; it applies at once, survives a later approval, and is audited', async () => {
-    const id = await course('Admin Sets It');
-    const s = await registerStudent('Admin Learner');
-    await buy(s, id);
-    await call(teacher, 'courses', 'setUnlock', { id, unlock: { afterHours: 12 } }).expect(403);
-    await call(root, 'courses', 'setUnlock', { id, unlock: { afterHours: 0 } }).expect(400);
-
-    // A revision the teacher is working on picks up the Admin's setting too, so approving it later doesn't undo it.
-    await call(teacher, 'courses', 'startRevision', { id }).expect(200);
-    const r = await call(root, 'courses', 'setUnlock', { id, unlock: { afterHours: 72 } }).expect(200);
-    assert.deepEqual(r.body.unlock, { afterHours: 72 });
-    assert.deepEqual(lockOf(await player(s, id)), ['time', 'time', 'time']);
-    const g = (await call(teacher, 'courses', 'get', { id })).body;
-    assert.equal(g.draft.content.unlock.afterHours, 72);
-    await call(teacher, 'courses', 'submit', { id }).expect(200);
-    const q = (await call(root, 'admin', 'reviewQueue')).body.queue.find((x) => x.course.id === id);
-    await call(root, 'admin', 'approveCourse', { versionId: q.versionId }).expect(200);
-    assert.equal((await call(agent(), 'courses', 'detail', { id })).body.unlock.afterHours, 72);
-
-    assert.equal(await auditCount('course.unlock_set', id), 1);
-    const { rows: [a] } = await pool.query(`SELECT old_values, new_values, actor_role FROM audit_logs WHERE action = 'course.unlock_set' AND target_id = $1`, [id]);
-    assert.deepEqual(a.old_values, { afterHours: null });
-    assert.deepEqual(a.new_values, { afterHours: 72 });
-
-    // Removing the delay opens the course again (Section 1 first, as always).
-    await call(root, 'courses', 'setUnlock', { id, unlock: { afterHours: null } }).expect(200);
-    assert.deepEqual(lockOf(await player(s, id)), ['open', 'completion', 'completion']);
+    assert.deepEqual(lockOf(await player(s, id)), ['time', 'completion', 'completion'], 'in effect once approved');
+    await call(root, 'courses', 'setUnlock', { id, unlock: { afterHours: 12 } }).expect(400);   // the course-wide delay is gone (unknown action)
   });
 });

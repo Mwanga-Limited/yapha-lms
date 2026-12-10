@@ -2,6 +2,10 @@
 
 All notable changes to Yapha LMS. Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+### Changed
+- Unlocking targets modules, not the whole course. Modules still open in order; any module can also have an optional opening time (a set time after enrolment, or a fixed date and time). The course-wide delay and the Admin's Unlocking panel (`courses` `setUnlock`) are removed; a course that had a delay now opens at enrolment.
+
 ## [1.0.1] - 2026-11-30
 ### Added
 - Course unlocking. Sections open in order in every course: each opens when every lesson in the one before is complete and every quiz is passed. Optionally a course opens a set number of hours or days after enrolment. Teachers set the delay with the course content (it takes effect on approval); Admins can set it directly (`courses` `setUnlock`, audited as `course.unlock_set`). The server refuses locked lessons and quizzes; the player shows locks and why.
