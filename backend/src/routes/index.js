@@ -9,7 +9,7 @@ import { findTenantBySlug } from '../lib/tenant.js';
 import { accountRoutes } from './account.js';
 import { adminRoutes } from './admin.js';
 import { authRoutes } from './auth.js';
-import { certificateHandler } from './certificates.js';
+import { certificateHandler, certificatePreviewHandler } from './certificates.js';
 import { courseRoutes } from './courses.js';
 import { fileHandler, uploadCompleteHandler, uploadHandler, uploadInitHandler, uploadInitMiddleware, uploadMiddleware } from './files.js';
 import { learnRoutes } from './learn.js';
@@ -81,6 +81,7 @@ export function tenantApi() {
   r.post('/upload/init', ...uploadInitMiddleware, scoped(uploadInitHandler));
   r.post('/upload/complete', scoped(uploadCompleteHandler));
   r.get('/files/:id', scoped(fileHandler));
+  r.get('/certificates/preview', scoped(certificatePreviewHandler));   // before :code
   r.get('/certificates/:code', scoped(certificateHandler));
   return r;
 }

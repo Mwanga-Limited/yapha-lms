@@ -230,6 +230,7 @@ The `users` search also matches member IDs, e.g. `{ "q": "ACME-000003" }`.
 - `allowedDomains: ["acme.com"]` only lets `@acme.com` (and its subdomains) join.
 - `auth.studentMfa: true` gives Students the same two-step sign-in as Admins.
 - `branding.logoFileId` comes from uploading with `purpose: logo`.
+- `certificate` (optional): `{ "facultyName": "Oghenetega Osuzoka", "facultyTitle": "Head of Faculty", "signatureFileId": null }`, who signs certificates. `signatureFileId` comes from uploading with `purpose: signature` (Admins only, PNG or JPG up to 2 MB, private); any other file → 400. `settings` returns `signatureUrl`, a one-hour link to show the saved signature. The signatory is copied onto each certificate when it is issued, so later changes don't alter certificates already issued.
 
 **Accepting an invitation:** the invitee opens the link, or in Postman sends `resetPassword` to `/api/acme/auth` with the `token` from the link and a new `password`. Their email is marked verified.
 
@@ -267,6 +268,7 @@ Also test: a student uploading a `lesson_file` → 403; an `.exe` → 400; a 6 M
 | same with `?format=pdf` | 200, the PDF. In Postman, choose **Send and Download** to save it. |
 | a revoked certificate with `?format=pdf` | 410 |
 | an unknown code | 404 |
+| `GET http://localhost:4000/api/acme/certificates/preview` as an Admin | 200, a sample certificate PDF with the saved settings (not signed in → 401, not an Admin → 403) |
 
 The certificate code comes from `completeLesson` / `submitQuiz` (`certificate.code`) or from `account` → `dashboard`.
 

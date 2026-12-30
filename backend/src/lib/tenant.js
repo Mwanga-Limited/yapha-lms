@@ -41,6 +41,11 @@ export const settingsSchema = z.object({
   payments: z.object({
     currency: z.enum(CURRENCIES).default('NGN'),                 // course prices are in this currency (Paystack)
   }).prefault({}),
+  certificate: z.object({                                        // who signs certificates (copied onto each one when issued)
+    facultyName: z.string().trim().max(80).default(''),
+    facultyTitle: z.string().trim().max(60).default('Head of Faculty'),
+    signatureFileId: z.string().uuid().nullable().default(null), // an uploaded signature image (private file)
+  }).prefault({}),
 });
 
 export const defaultSettings = () => settingsSchema.parse({});
