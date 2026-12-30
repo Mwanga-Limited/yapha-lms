@@ -33,6 +33,7 @@ Words the app uses for its own pages (`platform`, `register`, `api`, `admin`, `l
 - **Isolation enforced by PostgreSQL**, not just application code. Every table carries `tenant_id` and has a row-level security policy. Each API request runs in one transaction as the restricted role `yapha_app`, with `app.tenant_id` set to the organisation in the URL, so a query can only ever see or write that organisation's rows. This holds even if application code forgets a `WHERE` clause, and even when the app connects as the `postgres` superuser. See `migrations/003_tenant_isolation.sql`.
 - **Per-organisation configuration** (Admin › Settings, or the platform console):
   - **Branding:** display name, logo, accent colour, main colour (header, headings, buttons) and a dark or light header. Used on every page, in emails (sender name) and on certificates.
+  - **Certificates:** the Head of Faculty's name, title and signature, printed at the bottom of every certificate (**Admin › Settings › Certificates**, with a preview). They're copied onto each certificate when it's issued, so a certificate never changes afterwards. Without a signature, the line is left blank to sign by hand.
   - **Quiz rules:** pass mark, attempts before lock, lock hours. Defaults: 70%, 3 and 24h.
   - **Who can join:** open sign-up or invite-only; optional allowed email domains (e.g. `acme.com`).
   - **Sign-in options:** Google on/off; require two-step sign-in for students too.
@@ -141,6 +142,7 @@ Each organisation has the same 8 endpoints under **`/api/<organisation>/`**, plu
 | `POST /api/:org/upload` | signed in | multipart `purpose` (`photo`, `thumbnail`, `lesson_file`, `lesson_video`, `logo`) + `file` (disk storage only) |
 | `GET /api/:org/files/:id` | public / signed URL | the organisation's files only |
 | `GET /api/:org/certificates/:code` | public | verification JSON (with member ID and issuer); `?format=pdf` returns the branded PDF |
+| `GET /api/:org/certificates/preview` | Admin | a sample certificate PDF with the organisation's saved settings |
 | `POST /api/organisations` | public | `info` (is registration open), `checkAddress` (is a web address free), `register` (new organisation + its first Admin) |
 | `POST /api/platform` | super admin | `me`, `login`, `verifyMfa`, `sendMfaEmail`, `logout`, `changePassword`, `totpSetup`, `totpEnable`, `stats`, `tenants`, `tenant`, `updateTenant`, `addTenantAdmin`, `users`, `audit`, `auditCsv` |
 

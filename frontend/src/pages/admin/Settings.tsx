@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { CURRENCIES, api, type Currency, type TenantInfo, type TenantSettings } from '../../api';
 import { useAuth } from '../../auth';
+import { CertificateSettings, DEFAULT_SIGNER } from '../../components/CertificateSettings';
 import { PaymentSettings } from '../../components/PaymentSettings';
 import { SettingsForm } from '../../components/SettingsForm';
 import { Button, ErrorState, Field, Loading, Select, fmtDate, useAction, useDocumentTitle, useLoad } from '../../ui';
 import { AdminNav } from './Dashboard';
 
-interface SettingsData { tenant: TenantInfo; settings: TenantSettings; name: string; slug: string; id: string; createdAt: string; counts: { members: number; published_courses: number } }
+interface SettingsData { tenant: TenantInfo; settings: TenantSettings; name: string; slug: string; id: string; createdAt: string; counts: { members: number; published_courses: number }; signatureUrl?: string | null }
 
 export function AdminSettings() {
   useDocumentTitle('Organisation settings');
@@ -51,6 +52,8 @@ export function AdminSettings() {
         </Select>
         <PaymentSettings />
       </section>
+      <CertificateSettings value={draft.certificate ?? DEFAULT_SIGNER} onChange={(certificate) => setDraft({ ...draft, certificate })}
+        signatureUrl={data.signatureUrl ?? null} saved={!dirty} />
       <div className={`savebar ${dirty ? 'dirty' : ''}`}>
         <span>{dirty ? 'You have unsaved changes' : 'All changes saved'}</span>
         <Button busy={busy} disabled={!dirty || !name.trim()} onClick={save}>Save settings</Button>

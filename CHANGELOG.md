@@ -2,6 +2,11 @@
 
 All notable changes to Yapha LMS. Format based on [Keep a Changelog](https://keepachangelog.com/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+### Changed
+- New certificate design: framed page with the logo, title, learner and course centred; the Head of Faculty's name, title and signature, a "Certified" seal and the issue date along the bottom; the certificate ID in the footer. In the organisation's colours. Long names and titles fit; names with letters such as ṣ print correctly. Fonts: Playfair Display and Inter (SIL Open Font License, in `backend/assets/fonts`).
+- **Admin › Settings › Certificates**: the Head of Faculty's name, title and signature (upload, private file), with a certificate preview. Copied onto each certificate when it is issued (migration `013`). Yapha's Head of Faculty is set to Oghenetega Osuzoka.
+
 ## [1.0.1] - 2026-11-30
 ### Added
 - Course unlocking. Sections open in order in every course: each opens when every lesson in the one before is complete and every quiz is passed. Optionally a course opens a set number of hours or days after enrolment. Teachers set the delay with the course content (it takes effect on approval); Admins can set it directly (`courses` `setUnlock`, audited as `course.unlock_set`). The server refuses locked lessons and quizzes; the player shows locks and why.

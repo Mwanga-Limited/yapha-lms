@@ -7,7 +7,7 @@ import { lessonsOf, quizzesOf } from '../lib/content.js';
 import { fail, notFound } from '../lib/errors.js';
 import { emails } from '../lib/mailer.js';
 import { notify } from '../lib/notify.js';
-import { publicUser } from '../lib/security.js';
+import { publicUser, signedFileUrl } from '../lib/security.js';
 import { currentTenant, emailAllowed, publicTenant, settingsOf, settingsSchema } from '../lib/tenant.js';
 import { reserveInvite } from '../lib/mailguard.js';
 import { clearRecoveryCodes } from '../lib/totp.js';
@@ -248,7 +248,9 @@ export const adminRoutes = actionEndpoint({
       const t = currentTenant();
       const { rows: [counts] } = await query(`SELECT
         (SELECT count(*) FROM users) AS members, (SELECT count(*) FROM courses WHERE status = 'published') AS published_courses`);
-      return { tenant: publicTenant(t), settings: settingsOf(t), name: t.name, slug: t.slug, id: t.id, createdAt: t.created_at, counts };
+      const sigId = settingsOf(t).certificate.signatureFileId;
+      return { tenant: publicTenant(t), settings: settingsOf(t), name: t.name, slug: t.slug, id: t.id, createdAt: t.created_at, counts,
+        signatureUrl: sigId ? signedFileUrl(sigId, 3600) : null };   // the signature is a private file: a short-lived link to show it
     },
   },
 
@@ -261,6 +263,10 @@ export const adminRoutes = actionEndpoint({
       if (next.branding.logoFileId) {
         const f = await query(`SELECT 1 FROM files WHERE id = $1 AND purpose = 'logo' AND status = 'ready'`, [next.branding.logoFileId]);
         if (!f.rowCount) fail(400, 'Upload the logo first');
+      }
+      if (next.certificate.signatureFileId) {
+        const f = await query(`SELECT 1 FROM files WHERE id = $1 AND purpose = 'signature' AND status = 'ready'`, [next.certificate.signatureFileId]);
+        if (!f.rowCount) fail(400, 'Upload the signature first');
       }
       const before = settingsOf(t);
       const { rows: [u] } = await query(

@@ -32,6 +32,8 @@ export interface TenantSettings {
   access: { signup: 'open' | 'invite'; allowedDomains: string[] };
   auth: { google: boolean; studentMfa: boolean };
   payments: { currency: Currency };
+  /** Who signs certificates (copied onto each certificate when it is issued). */
+  certificate?: { facultyName: string; facultyTitle: string; signatureFileId: string | null };
 }
 export const CURRENCIES = ['NGN', 'GHS', 'ZAR', 'KES', 'USD'] as const;
 export type Currency = typeof CURRENCIES[number];
@@ -173,11 +175,11 @@ export function organisationsApi<T = any>(action: string, data: unknown = {}): P
   });
 }
 
-export type UploadPurpose = 'photo' | 'thumbnail' | 'lesson_file' | 'lesson_video' | 'logo';
+export type UploadPurpose = 'photo' | 'thumbnail' | 'lesson_file' | 'lesson_video' | 'logo' | 'signature';
 export interface UploadedFile { id: string; name: string; size: number; mime: string; url: string | null }
 
 /** Size caps per kind of file: the same as the server's, checked here first so people see the problem before a long upload. */
-export const UPLOAD_LIMITS_MB: Record<UploadPurpose, number> = { photo: 5, thumbnail: 5, logo: 2, lesson_file: 50, lesson_video: 500 };
+export const UPLOAD_LIMITS_MB: Record<UploadPurpose, number> = { photo: 5, thumbnail: 5, logo: 2, signature: 2, lesson_file: 50, lesson_video: 500 };
 
 type UploadInit =
   | { mode: 'form'; url: string }

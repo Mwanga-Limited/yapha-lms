@@ -9,3 +9,7 @@ This product includes third-party open-source software (for example Express,
 PostgreSQL drivers, React, Vite and their dependencies), each distributed under
 its own licence. Run `npm ls --all` in backend/ and frontend/ for the full list;
 licence texts are in each package under node_modules/<package>/.
+
+Certificate fonts (backend/assets/fonts), under the SIL Open Font License 1.1
+(texts alongside the fonts): Playfair Display, Copyright 2017 The Playfair Display
+Project Authors; Inter, Copyright 2020 The Inter Project Authors.
