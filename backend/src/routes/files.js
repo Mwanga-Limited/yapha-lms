@@ -22,6 +22,7 @@ export const RULES = {
     mime: /^(application\/(pdf|zip|vnd\.openxmlformats-officedocument\.(presentationml\.presentation|wordprocessingml\.document|spreadsheetml\.sheet)|vnd\.ms-powerpoint|msword|vnd\.ms-excel)|text\/plain|image\/(png|jpe?g))$/ },
   lesson_video: { roles: ['teacher', 'admin'], visibility: 'private', maxMb: 500, mime: /^video\/(mp4|webm|ogg|quicktime)$/ },
   logo:         { roles: ['admin'], visibility: 'public', maxMb: 2, mime: /^image\/(png|jpe?g)$/ },   // organisation logo (also printed on certificates)
+  signature:    { roles: ['admin'], visibility: 'private', maxMb: 2, mime: /^image\/(png|jpe?g)$/ },  // Head of Faculty's signature (printed on certificates)
 };
 
 const MB = 1024 * 1024;
